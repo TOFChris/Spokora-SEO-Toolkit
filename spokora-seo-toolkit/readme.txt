@@ -3,9 +3,9 @@ Contributors: chrismcmanus
 Donate link: https://spokora.com/#licenses
 Tags: seo, schema, sitemap, redirects, xml-sitemap
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.30
+Stable tag: 0.1.31
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,9 @@ Yes. Network Activate so each site in the network runs the plugin. Titles, schem
 
 == Changelog ==
 
+= 0.1.31 =
+* Tested on WordPress 7.2. Plugin Check reported no errors.
+
 = 0.1.30 =
 * Canonical URLs and robots are implemented in the SEO module: a canonical link on public pages, a per-page canonical override, and robots meta plus an X-Robots-Tag header from the editor (default remains index, follow). Noindex pages are omitted from the XML sitemap.
 * PHP 7.4: polyfills for str_contains(), str_starts_with(), and str_ends_with() so those calls do not fatal on the declared PHP version.
@@ -136,6 +139,9 @@ Yes. Network Activate so each site in the network runs the plugin. Titles, schem
 * Honest copy about version checks (removed in 0.1.20 for the directory).
 
 == Upgrade Notice ==
+
+= 0.1.31 =
+Tested on WordPress 7.2.
 
 = 0.1.28 =
 Menu sits with Spokora Pro, after Comments. The side list stays on screen.

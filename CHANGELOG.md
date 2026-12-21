@@ -4,6 +4,12 @@ All notable changes to **Spokora Free** in this repository are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.31] - 2026-12-21
+
+### Changed
+
+- Tested on WordPress 7.2. Plugin Check reported no errors.
+
 ## [0.1.30] - 2026-10-28
 
 ### Added

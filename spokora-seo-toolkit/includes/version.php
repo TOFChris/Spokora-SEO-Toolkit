@@ -9,4 +9,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'SPOKORA_VERSION', '0.1.30' );
+define( 'SPOKORA_VERSION', '0.1.31' );
