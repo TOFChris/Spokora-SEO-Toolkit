@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, redirects, xml-sitemap
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.1.31
+Stable tag: 0.1.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -85,6 +85,11 @@ Yes. Network Activate so each site in the network runs the plugin. Titles, schem
 
 == Changelog ==
 
+= 0.1.32 =
+* Markdown copies keep tables, drop hidden honeypot text, collapse blank lines, and decode HTML entities. `/ai-docs` and `/md` use the same wrapper.
+* Cookie banner uses a published privacy URL, role=region, and does not autofocus Reject.
+* Gutenberg document panel saves Public AI document and llms hub toggles.
+
 = 0.1.31 =
 * Tested on WordPress 7.2. Plugin Check reported no errors.
 
@@ -139,6 +144,9 @@ Yes. Network Activate so each site in the network runs the plugin. Titles, schem
 * Honest copy about version checks (removed in 0.1.20 for the directory).
 
 == Upgrade Notice ==
+
+= 0.1.32 =
+Markdown, cookie banner, and Gutenberg AI document toggles.
 
 = 0.1.31 =
 Tested on WordPress 7.2.

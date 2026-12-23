@@ -223,6 +223,9 @@ class Spokora_Consent {
 					<?php if ( function_exists( 'spokora_theme_handles_cookie_consent' ) && spokora_theme_handles_cookie_consent() ) : ?>
 						<div class="notice notice-info inline"><p><?php esc_html_e( 'The active Spokora theme already shows this banner. Settings below still control the privacy link and GA4 ID the theme uses.', 'spokora-seo-toolkit' ); ?></p></div>
 					<?php endif; ?>
+					<?php if ( '' === (string) $effective_url ) : ?>
+						<div class="notice notice-warning inline"><p><?php esc_html_e( 'The banner has no published privacy policy URL. Publish the WordPress privacy page or paste a live URL below. Visitors will not get a draft or 404 policy link.', 'spokora-seo-toolkit' ); ?></p></div>
+					<?php else : ?>
 					<p class="description">
 						<?php
 						printf(
@@ -232,6 +235,7 @@ class Spokora_Consent {
 						);
 						?>
 					</p>
+					<?php endif; ?>
 				</section>
 			</div>
 

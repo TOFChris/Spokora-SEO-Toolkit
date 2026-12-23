@@ -57,18 +57,37 @@ if ( ! function_exists( 'spokora_consent_admin_page_title' ) ) {
 	}
 }
 
+if ( ! function_exists( 'spokora_consent_privacy_page_is_published' ) ) {
+	/**
+	 * Whether the assigned WordPress privacy page is published.
+	 *
+	 * @return bool
+	 */
+	function spokora_consent_privacy_page_is_published() {
+		$page_id = (int) get_option( 'wp_page_for_privacy_policy' );
+		return $page_id > 0 && 'publish' === get_post_status( $page_id );
+	}
+}
+
 if ( ! function_exists( 'spokora_consent_fallback_privacy_url' ) ) {
 	/**
 	 * @return string
 	 */
 	function spokora_consent_fallback_privacy_url() {
-		if ( function_exists( 'get_privacy_policy_url' ) ) {
+		if ( function_exists( 'spokora_consent_privacy_page_is_published' ) && spokora_consent_privacy_page_is_published() && function_exists( 'get_privacy_policy_url' ) ) {
 			$url = get_privacy_policy_url();
 			if ( $url ) {
 				return $url;
 			}
 		}
-		return home_url( '/privacy-policy/' );
+		$page = get_page_by_path( 'privacy-policy' );
+		if ( $page instanceof WP_Post && 'publish' === $page->post_status ) {
+			$permalink = get_permalink( $page );
+			if ( is_string( $permalink ) && '' !== $permalink ) {
+				return $permalink;
+			}
+		}
+		return '';
 	}
 }
 
@@ -94,8 +113,7 @@ if ( ! function_exists( 'spokora_consent_privacy_policy_ready' ) ) {
 	 * @return bool
 	 */
 	function spokora_consent_privacy_policy_ready() {
-		$page_id = (int) get_option( 'wp_page_for_privacy_policy' );
-		if ( $page_id > 0 && get_post_status( $page_id ) ) {
+		if ( function_exists( 'spokora_consent_privacy_page_is_published' ) && spokora_consent_privacy_page_is_published() ) {
 			return true;
 		}
 		$saved = get_option( 'spokora_consent_settings', array() );
@@ -150,7 +168,9 @@ if ( ! function_exists( 'spokora_consent_readiness_items' ) ) {
 			array(
 				'ok'           => $privacy_ok,
 				'title'        => __( 'Privacy policy is linked', 'spokora-seo-toolkit' ),
-				'detail'       => __( 'Assign a page under Settings → Privacy, or paste your policy URL below. The banner links to it.', 'spokora-seo-toolkit' ),
+				'detail'       => $privacy_ok
+					? __( 'Assign a page under Settings → Privacy, or paste your policy URL below. The banner links to it.', 'spokora-seo-toolkit' )
+					: __( 'The assigned privacy page is missing or not published. Publish it, or paste a live policy URL below. The banner will not link to a draft page.', 'spokora-seo-toolkit' ),
 				'action_label' => __( 'Privacy settings', 'spokora-seo-toolkit' ),
 				'action_url'   => admin_url( 'options-privacy.php' ),
 			),

@@ -92,8 +92,7 @@
 		var wrap = document.createElement('div');
 		wrap.id = 'spk-consent';
 		wrap.className = 'spk-consent';
-		wrap.setAttribute('role', 'dialog');
-		wrap.setAttribute('aria-modal', 'true');
+		wrap.setAttribute('role', 'region');
 		wrap.setAttribute('aria-label', strings.dialogLabel || 'Cookie choices');
 
 		var inner = document.createElement('div');
@@ -102,12 +101,14 @@
 		var p = document.createElement('p');
 		p.id = 'spk-consent-desc';
 		p.appendChild(document.createTextNode(strings.body || 'This site uses cookies.'));
-		p.appendChild(document.createTextNode(' '));
-		var a = document.createElement('a');
-		a.href = cfg.privacyUrl || '/privacy-policy/';
-		a.textContent = strings.privacyLink || 'Privacy Policy';
-		p.appendChild(a);
-		p.appendChild(document.createTextNode('.'));
+		if (cfg.privacyUrl) {
+			p.appendChild(document.createTextNode(' '));
+			var a = document.createElement('a');
+			a.href = cfg.privacyUrl;
+			a.textContent = strings.privacyLink || 'Privacy Policy';
+			p.appendChild(a);
+			p.appendChild(document.createTextNode('.'));
+		}
 		wrap.setAttribute('aria-describedby', 'spk-consent-desc');
 
 		var actions = document.createElement('div');
@@ -131,9 +132,6 @@
 		inner.appendChild(actions);
 		wrap.appendChild(inner);
 		document.body.appendChild(wrap);
-		if (typeof rejectBtn.focus === 'function') {
-			rejectBtn.focus();
-		}
 
 		wrap.addEventListener('click', function (ev) {
 			var btn = ev.target.closest('[data-spk-consent]');

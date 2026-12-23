@@ -4,6 +4,14 @@ All notable changes to **Spokora Free** in this repository are documented here.
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.1.32] - 2026-12-23
+
+### Fixed
+
+- Markdown copies keep tables, drop hidden honeypot text, collapse blank lines, and decode HTML entities. `/ai-docs` and `/md` use the same wrapper.
+- Cookie banner uses a published privacy URL, `role="region"`, and does not autofocus Reject.
+- Gutenberg document panel saves Public AI document and llms hub toggles.
+
 ## [0.1.31] - 2026-12-21
 
 ### Changed

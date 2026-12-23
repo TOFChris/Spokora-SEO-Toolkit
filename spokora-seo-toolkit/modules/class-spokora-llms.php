@@ -39,6 +39,38 @@ class Spokora_Llms_Engine {
 		add_action( 'save_post', array( $this, 'save_post_meta' ) );
 		add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_editor_assets' ) );
+		add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor_assets' ) );
+	}
+
+	/**
+	 * Gutenberg document panel so Public AI document toggles persist on Save.
+	 */
+	public function enqueue_block_editor_assets() {
+		if ( ! function_exists( 'spokora_is_module_enabled' ) || ! spokora_is_module_enabled( 'llms' ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || ! in_array( $screen->post_type, spokora_llms_supported_post_types(), true ) ) {
+			return;
+		}
+		wp_enqueue_script(
+			'spokora-llms-document-panel',
+			SPOKORA_PLUGIN_URL . 'assets/js/llms-document-panel.js',
+			array( 'wp-plugins', 'wp-edit-post', 'wp-element', 'wp-components', 'wp-data' ),
+			defined( 'SPOKORA_VERSION' ) ? SPOKORA_VERSION : '1.0.0',
+			true
+		);
+		wp_localize_script(
+			'spokora-llms-document-panel',
+			'spokoraLlmsPanel',
+			array(
+				'i18n' => array(
+					'title'        => __( 'AI / LLM documentation', 'spokora-seo-toolkit' ),
+					'publicLabel'  => __( 'Public AI document', 'spokora-seo-toolkit' ),
+					'includeLabel' => __( 'Include in llms hub index', 'spokora-seo-toolkit' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -255,8 +287,8 @@ class Spokora_Llms_Engine {
 		if ( $docs ) {
 			foreach ( $docs as $post ) {
 				$slug    = $post->post_name;
-				$title   = get_the_title( $post );
-				$summary = $this->summary_for_post( $post );
+				$title   = function_exists( 'spokora_plain_export_text' ) ? spokora_plain_export_text( get_the_title( $post ) ) : get_the_title( $post );
+				$summary = function_exists( 'spokora_plain_export_text' ) ? spokora_plain_export_text( $this->summary_for_post( $post ) ) : $this->summary_for_post( $post );
 				$url     = $base . '/ai-docs/' . rawurlencode( $slug ) . '.md';
 				$out[]   = '- [' . $this->md_escape( $title ) . '](' . $url . '): ' . $this->md_escape( $summary );
 			}
@@ -326,8 +358,22 @@ class Spokora_Llms_Engine {
 		$post = $posts[0];
 		$body = trim( (string) get_post_meta( $post->ID, '_spokora_llms_md', true ) );
 		if ( $body === '' ) {
-			$body = wp_strip_all_tags( $post->post_content );
-			$body = trim( preg_replace( '/\n{3,}/', "\n\n", $body ) ?? $body );
+			setup_postdata( $post );
+			$html = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core content filter.
+			wp_reset_postdata();
+			if ( function_exists( 'spokora_article_html_to_markdown' ) ) {
+				$body = spokora_article_html_to_markdown( is_string( $html ) ? $html : '' );
+			} else {
+				$body = wp_strip_all_tags( $post->post_content );
+			}
+		}
+		if ( function_exists( 'spokora_polish_export_markdown' ) ) {
+			$body = spokora_polish_export_markdown( $body );
+		}
+
+		if ( function_exists( 'spokora_export_markdown_document' ) ) {
+			$this->send_plain( spokora_export_markdown_document( $post, $body ), 200, 'text/markdown; charset=utf-8' );
+			return;
 		}
 
 		$title = get_the_title( $post );

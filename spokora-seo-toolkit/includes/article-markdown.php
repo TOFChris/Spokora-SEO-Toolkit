@@ -43,7 +43,190 @@ function spokora_article_md_flush() {
 add_action( 'init', 'spokora_article_md_flush', 20 );
 
 /**
- * Turn post HTML into markdown. Enough for headings, links, lists, and paragraphs.
+ * Decode WordPress title/excerpt entities for plain Markdown.
+ *
+ * @param string $text Raw text.
+ * @return string
+ */
+function spokora_plain_export_text( $text ) {
+	$text = html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	return trim( wp_strip_all_tags( $text ) );
+}
+
+/**
+ * Load an HTML fragment into DOMDocument.
+ *
+ * @param string $html HTML.
+ * @return DOMDocument|null
+ */
+function spokora_export_html_dom( $html ) {
+	if ( ! class_exists( 'DOMDocument' ) ) {
+		return null;
+	}
+	$dom  = new DOMDocument();
+	$prev = libxml_use_internal_errors( true );
+	$dom->loadHTML( '<?xml encoding="UTF-8"><div id="spokora-export-root">' . $html . '</div>' );
+	libxml_clear_errors();
+	libxml_use_internal_errors( $prev );
+	return $dom;
+}
+
+/**
+ * Inner HTML of the export root.
+ *
+ * @param DOMDocument $dom Document.
+ * @return string
+ */
+function spokora_export_html_dom_inner( DOMDocument $dom ) {
+	$root = $dom->getElementById( 'spokora-export-root' );
+	if ( ! $root ) {
+		return '';
+	}
+	$html = '';
+	foreach ( $root->childNodes as $child ) {
+		$html .= $dom->saveHTML( $child );
+	}
+	return $html;
+}
+
+/**
+ * Drop SVG, hidden honeypots, and other non-content nodes before Markdown export.
+ *
+ * @param string $html HTML.
+ * @return string
+ */
+function spokora_export_prepare_html( $html ) {
+	$html = (string) $html;
+	$html = preg_replace( '#<(script|style|nav|header|footer|aside|noscript|svg)[^>]*>.*?</\1>#is', '', $html );
+	$html = preg_replace( '#<!--.*?-->#s', '', (string) $html );
+	$dom  = spokora_export_html_dom( (string) $html );
+	if ( ! $dom ) {
+		return (string) $html;
+	}
+	$xpath = new DOMXPath( $dom );
+	$nodes = $xpath->query( '//*[@aria-hidden="true" or @hidden]' );
+	if ( $nodes ) {
+		$remove = array();
+		foreach ( $nodes as $node ) {
+			$remove[] = $node;
+		}
+		foreach ( $remove as $node ) {
+			if ( $node->parentNode ) {
+				$node->parentNode->removeChild( $node );
+			}
+		}
+	}
+	return spokora_export_html_dom_inner( $dom );
+}
+
+/**
+ * Convert HTML tables to GitHub-style Markdown tables.
+ *
+ * @param string $html HTML.
+ * @return string
+ */
+function spokora_export_tables_to_markdown( $html ) {
+	$dom = spokora_export_html_dom( (string) $html );
+	if ( ! $dom ) {
+		return (string) $html;
+	}
+	$tables = $dom->getElementsByTagName( 'table' );
+	$found  = array();
+	foreach ( $tables as $table ) {
+		$found[] = $table;
+	}
+	foreach ( $found as $table ) {
+		$rows = array();
+		foreach ( $table->getElementsByTagName( 'tr' ) as $tr ) {
+			$cells = array();
+			foreach ( $tr->childNodes as $cell ) {
+				if ( ! $cell instanceof DOMElement ) {
+					continue;
+				}
+				$tag = strtolower( $cell->tagName );
+				if ( 'td' !== $tag && 'th' !== $tag ) {
+					continue;
+				}
+				$text    = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $dom->saveHTML( $cell ) ) ) );
+				$text    = str_replace( '|', '\\|', $text );
+				$cells[] = $text;
+			}
+			if ( $cells ) {
+				$rows[] = $cells;
+			}
+		}
+		$md = '';
+		if ( $rows ) {
+			$width = 0;
+			foreach ( $rows as $row ) {
+				$width = max( $width, count( $row ) );
+			}
+			$norm = array();
+			foreach ( $rows as $row ) {
+				while ( count( $row ) < $width ) {
+					$row[] = '';
+				}
+				$norm[] = $row;
+			}
+			$md .= '| ' . implode( ' | ', $norm[0] ) . " |\n";
+			$md .= '| ' . implode( ' | ', array_fill( 0, $width, '---' ) ) . " |\n";
+			$count = count( $norm );
+			for ( $i = 1; $i < $count; $i++ ) {
+				$md .= '| ' . implode( ' | ', $norm[ $i ] ) . " |\n";
+			}
+			$md .= "\n";
+		}
+		$replacement = $dom->createTextNode( $md );
+		if ( $table->parentNode ) {
+			$table->parentNode->replaceChild( $replacement, $table );
+		}
+	}
+	return spokora_export_html_dom_inner( $dom );
+}
+
+/**
+ * Collapse blank Markdown lines, including whitespace-only SVG leftovers.
+ *
+ * @param string $md Markdown.
+ * @return string
+ */
+function spokora_polish_export_markdown( $md ) {
+	$md = html_entity_decode( (string) $md, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$md = str_replace( array( "\r\n", "\r" ), "\n", $md );
+	$md = preg_replace( "/[ \t]+\n/", "\n", $md );
+	$md = preg_replace( "/\n{3,}/", "\n\n", (string) $md );
+	return trim( (string) $md );
+}
+
+/**
+ * Shared Markdown wrapper for /ai-docs/{slug}.md and /md/{slug}.md.
+ *
+ * @param WP_Post $post Post.
+ * @param string  $body Markdown body.
+ * @return string
+ */
+function spokora_export_markdown_document( WP_Post $post, $body ) {
+	$title = spokora_plain_export_text( get_the_title( $post ) );
+	$out   = array();
+	$out[] = '# ' . $title;
+	$out[] = '';
+	$out[] = '<!-- updated_at: ' . gmdate( 'c', strtotime( $post->post_modified_gmt ) ) . ' -->';
+	$out[] = '';
+	$out[] = (string) $body;
+	$out[] = '';
+	$permalink = get_permalink( $post );
+	if ( is_string( $permalink ) && '' !== $permalink ) {
+		$out[] = '';
+		$out[] = '## Human page';
+		$out[] = '';
+		$out[] = 'Canonical HTML: `' . $permalink . '`';
+		$out[] = '';
+	}
+	return implode( "\n", $out ) . "\n";
+}
+
+/**
+ * Turn post HTML into markdown. Enough for headings, links, lists, tables, and paragraphs.
  *
  * @param string $html HTML.
  */
@@ -52,8 +235,8 @@ function spokora_article_html_to_markdown( $html ) {
 	if ( '' === $html ) {
 		return '';
 	}
-	$html = preg_replace( '#<(script|style|nav|header|footer|aside|noscript)[^>]*>.*?</\1>#is', '', $html );
-	$html = preg_replace( '#<!--.*?-->#s', '', (string) $html );
+	$html = spokora_export_prepare_html( $html );
+	$html = spokora_export_tables_to_markdown( $html );
 	for ( $i = 6; $i >= 1; $i-- ) {
 		$html = preg_replace_callback(
 			'#<h' . $i . '[^>]*>(.*?)</h' . $i . '>#is',
@@ -80,9 +263,7 @@ function spokora_article_html_to_markdown( $html ) {
 	$html = preg_replace( '#</li\s*>#i', "\n", (string) $html );
 	$html = preg_replace( '#<li[^>]*>#i', '- ', (string) $html );
 	$html = wp_strip_all_tags( (string) $html );
-	$html = html_entity_decode( $html, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	$html = preg_replace( "/\n{3,}/", "\n\n", (string) $html );
-	return trim( (string) $html );
+	return spokora_polish_export_markdown( (string) $html );
 }
 
 /**
@@ -121,18 +302,7 @@ function spokora_article_md_body( WP_Post $post ) {
 	if ( '' === $body ) {
 		$body = trim( wp_strip_all_tags( $post->post_content ) );
 	}
-	$url   = get_permalink( $post );
-	$lines = array(
-		'# ' . get_the_title( $post ),
-		'',
-	);
-	if ( is_string( $url ) && '' !== $url ) {
-		$lines[] = 'Canonical: ' . $url;
-		$lines[] = '';
-	}
-	$lines[] = $body;
-	$lines[] = '';
-	return implode( "\n", $lines );
+	return spokora_export_markdown_document( $post, $body );
 }
 
 /**
